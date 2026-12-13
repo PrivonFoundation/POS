@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/pos-logo.svg" alt="People Open Standard" width="520" />
+  <img src="assets/pos-logo-wide.svg" alt="People Open Standard" width="520" />
 </p>
 
 # People Open Standard.
