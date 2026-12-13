@@ -32,8 +32,8 @@ Article 6 — Zero Activity Logs
 Manual review still decides. This tool only helps people look faster.
 ```
 
-Exit code `1` when fail signals are found, `0` otherwise, so it can run in
-CI or in a pull request check.
+Exit code `1` when fail signals are found, `0` otherwise, `2` on a bad
+path or an incomplete scan, so it can run in CI or in a pull request check.
 
 ## What it looks for
 

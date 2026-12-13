@@ -70,22 +70,22 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<String>) {
             }
         };
         let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_lowercase();
         let file_type = match entry.file_type() {
-            Ok(file_type) => file_type,
+            Ok(t) => t,
             Err(e) => {
                 errors.push(format!("{}: {e}", path.display()));
                 continue;
             }
         };
-        if file_type.is_symlink() {
-            continue;
-        }
-        let name = entry.file_name().to_string_lossy().to_lowercase();
+        // Only real directories and regular files. Never open FIFOs,
+        // sockets or devices (a FIFO would block the scan), and never
+        // follow symlinks (aliases duplicate findings, cycles loop).
         if file_type.is_dir() {
             if !SKIP_DIRS.contains(&name.as_str()) {
                 collect_files(&path, out, errors);
             }
-        } else if is_manifest(&name) {
+        } else if file_type.is_file() && is_manifest(&name) {
             out.push(path);
         }
     }

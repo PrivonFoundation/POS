@@ -58,6 +58,24 @@ struct Finding {
     evidence: String,
 }
 
+/// Evidence line for the report. Values from environment files are
+/// redacted: the key is shown, the value never is.
+fn evidence(file: &Path, line: &str) -> String {
+    let trimmed = line.trim();
+    let name = file
+        .file_name()
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    let is_env = name == ".env" || name.starts_with(".env.") || name.ends_with(".env");
+    if is_env {
+        return match trimmed.split_once('=') {
+            Some((key, _)) => format!("{}=***", key.trim_end()),
+            None => "***".to_string(),
+        };
+    }
+    trimmed.chars().take(120).collect()
+}
+
 fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<String>) {
     let entries = match fs::read_dir(dir) {
         Ok(e) => e,
@@ -75,22 +93,22 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<String>) {
             }
         };
         let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_lowercase();
         let file_type = match entry.file_type() {
-            Ok(file_type) => file_type,
+            Ok(t) => t,
             Err(e) => {
                 errors.push(format!("{}: {e}", path.display()));
                 continue;
             }
         };
-        if file_type.is_symlink() {
-            continue;
-        }
-        let name = entry.file_name().to_string_lossy().to_lowercase();
+        // Only real directories and regular files. Never open FIFOs,
+        // sockets or devices (a FIFO would block the scan), and never
+        // follow symlinks (aliases duplicate findings, cycles loop).
         if file_type.is_dir() {
             if !SKIP_DIRS.contains(&name.as_str()) {
                 collect_files(&path, out, errors);
             }
-        } else {
+        } else if file_type.is_file() {
             let ext = path
                 .extension()
                 .map(|e| e.to_string_lossy().to_lowercase())
@@ -108,35 +126,57 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<String>) {
 }
 
 /// Insecure http:// URL, excluding exact local hosts and namespace/example
-/// domains at proper domain boundaries only.
+/// domains at proper domain boundaries only. The complete authority is
+/// parsed first (userinfo, host, port), so tricks like
+/// http://localhost@evil.com/ or http://localhost%09@evil.com/ are judged
+/// by their real host, evil.com.
 fn insecure_http(lower: &str) -> bool {
     const EXEMPT_DOMAINS: &[&str] = &[
         "example.com", "example.org", "example.net", "w3.org", "schema.org",
         "schemas.android.com", "schemas.microsoft.com",
         "schemas.openxmlformats.org", "schemas.xmlsoap.org",
     ];
-    let mut rest = lower;
+    // Browsers strip tab/CR/LF anywhere in a URL before parsing it.
+    let cleaned: String = lower
+        .chars()
+        .filter(|c| !matches!(c, '\t' | '\r' | '\n'))
+        .collect();
+    let mut rest = cleaned.as_str();
     while let Some(pos) = rest.find("http://") {
         let after = &rest[pos + 7..];
-        let authority: String = after
-            .chars()
-            .take_while(|c| {
-                c.is_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']' | '@' | '_')
-            })
-            .collect();
-        // Strip any userinfo.
-        let authority = authority.rsplit('@').next().unwrap_or("");
-        let host = if let Some(inner) = authority.strip_prefix('[') {
+        // Browsers collapse extra slashes/backslashes after the scheme:
+        // http:////evil.com/ and http://\\evil.com/ both mean evil.com.
+        let after = after.trim_start_matches(['/', '\\']);
+        // The authority runs until the path, query or fragment begins.
+        // Everything before that is userinfo@host:port, including any
+        // percent-encoding or other punctuation an attacker hides in it.
+        let end = after
+            .find(|c| matches!(c, '/' | '?' | '#' | '\\' | ' ' | '"' | '\'' | '<' | '>' | '`'))
+            .unwrap_or(after.len());
+        let authority = &after[..end];
+        // Userinfo ends at the last '@'; the real host follows it.
+        let hostport = authority.rsplit('@').next().unwrap_or("");
+        let host = if let Some(inner) = hostport.strip_prefix('[') {
             // Bracketed IPv6 literal, e.g. [::1] or [2001:db8::1]:8080
             inner.split(']').next().unwrap_or("")
         } else {
-            authority.split(':').next().unwrap_or("")
+            hostport.split(':').next().unwrap_or("")
         };
         let host = host.trim_end_matches('.');
-        let exempt = matches!(host, "localhost" | "127.0.0.1" | "::1")
-            || EXEMPT_DOMAINS
+        // A host with percent-encoding or other non-host characters is
+        // never an exempt local/example host.
+        let plain_host = !host.is_empty()
+            && host
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | ':'));
+        let exempt = plain_host
+            && (matches!(
+                host,
+                "localhost" | "127.0.0.1" | "::1" | "0:0:0:0:0:0:0:1"
+                    | "::ffff:127.0.0.1"
+            ) || EXEMPT_DOMAINS
                 .iter()
-                .any(|d| host == *d || host.ends_with(&format!(".{d}")));
+                .any(|d| host == *d || host.ends_with(&format!(".{d}"))));
         if !exempt && !host.is_empty() {
             return true;
         }
@@ -189,7 +229,7 @@ fn main() -> ExitCode {
                         name: rule.name,
                         file: file.clone(),
                         line: i + 1,
-                        evidence: line.trim().chars().take(120).collect(),
+                        evidence: evidence(file, line),
                     });
                 }
             }
@@ -200,7 +240,7 @@ fn main() -> ExitCode {
                     name: "Insecure http:// URL",
                     file: file.clone(),
                     line: i + 1,
-                    evidence: line.trim().chars().take(120).collect(),
+                    evidence: evidence(file, line),
                 });
             }
         }

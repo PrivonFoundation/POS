@@ -10,10 +10,8 @@ It verifies that a codebase is really open source:
   license (AGPL, LGPL, GPL, Apache, MIT, BSD, MPL, EUPL, Unlicense, ISC)
 - **WARN** — `Cargo.toml`, `package.json` or `pyproject.toml` declares no
   license field
-- **FAIL** — proprietary markers in text files: "proprietary and confidential",
-  "do not distribute"
-- **WARN** — "all rights reserved" notices without a proprietary marker
-  on the same line
+- **FAIL** — proprietary markers in text files: "all rights reserved",
+  "proprietary and confidential", "do not distribute"
 
 When a license is recognized, the tool prints which one it detected.
 
@@ -38,13 +36,16 @@ Article 7 — Open Source
   [WARN] No license field in manifest — /tmp/bad-repo/Cargo.toml
          Cargo.toml declares no license
   [FAIL] Proprietary marker — /tmp/bad-repo/src/main.rs:1
-         // Copyright 2026 Example Corp. Do not distribute.
+         // Copyright 2026 Example Corp. All rights reserved.
 
 2 fail signal(s), 1 warning(s).
 Manual review still decides. This tool only helps people look faster.
 ```
 
 Exit code `1` when fail signals are found, `0` otherwise, `2` on a bad
-path, so it can run in CI or in a pull request check.
+path or an incomplete scan, so it can run in CI or in a pull request check.
 
 Written in Rust, no dependencies. License: AGPL-3.0.
+
+Evidence lines from environment files never print values: they are
+redacted (`key=***`).

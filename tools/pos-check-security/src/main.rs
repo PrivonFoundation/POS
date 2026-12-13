@@ -58,6 +58,39 @@ struct Finding {
     evidence: String,
 }
 
+/// Evidence line for the report. Secret values are never printed:
+/// assignment values in environment files and on secret-looking lines
+/// are redacted, only the key name is shown.
+fn evidence(file: &Path, line: &str) -> String {
+    let trimmed = line.trim();
+    let lower = trimmed.to_lowercase();
+    let name = file
+        .file_name()
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    let is_env = name == ".env" || name.starts_with(".env.") || name.ends_with(".env");
+    let secretish = [
+        "api_key", "apikey", "secret", "password", "passwd", "private_key",
+        "aws_secret", "access_key", "auth_token",
+    ]
+    .iter()
+    .any(|n| lower.contains(n));
+    if is_env || secretish {
+        if let Some((key, _)) = trimmed.split_once('=') {
+            return format!("{}=***", key.trim_end());
+        }
+        if secretish {
+            if let Some((key, _)) = trimmed.split_once(':') {
+                return format!("{}: ***", key.trim_end());
+            }
+        }
+        if is_env {
+            return "***".to_string();
+        }
+    }
+    trimmed.chars().take(120).collect()
+}
+
 fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<String>) {
     let entries = match fs::read_dir(dir) {
         Ok(e) => e,
@@ -75,22 +108,22 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<String>) {
             }
         };
         let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_lowercase();
         let file_type = match entry.file_type() {
-            Ok(file_type) => file_type,
+            Ok(t) => t,
             Err(e) => {
                 errors.push(format!("{}: {e}", path.display()));
                 continue;
             }
         };
-        if file_type.is_symlink() {
-            continue;
-        }
-        let name = entry.file_name().to_string_lossy().to_lowercase();
+        // Only real directories and regular files. Never open FIFOs,
+        // sockets or devices (a FIFO would block the scan), and never
+        // follow symlinks (aliases duplicate findings, cycles loop).
         if file_type.is_dir() {
             if !SKIP_DIRS.contains(&name.as_str()) {
                 collect_files(&path, out, errors);
             }
-        } else {
+        } else if file_type.is_file() {
             let ext = path
                 .extension()
                 .map(|e| e.to_string_lossy().to_lowercase())
@@ -151,7 +184,7 @@ fn main() -> ExitCode {
                         name: rule.name,
                         file: file.clone(),
                         line: i + 1,
-                        evidence: line.trim().chars().take(120).collect(),
+                        evidence: evidence(file, line),
                     });
                 }
             }

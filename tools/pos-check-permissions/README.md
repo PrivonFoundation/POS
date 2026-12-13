@@ -44,6 +44,7 @@ Article 8 — Least Privilege
 Manual review still decides. This tool only helps people look faster.
 ```
 
-Exit code `0` for warnings only (a human decides), `2` on a bad path.
+Exit code `0` for warnings only (a human decides), `2` on a bad path
+or an incomplete scan.
 
 Written in Rust, no dependencies. License: AGPL-3.0.

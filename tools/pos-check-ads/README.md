@@ -6,8 +6,8 @@ A small checker for the [People Open Standard](../../README.md) —
 It scans a codebase for advertising SDKs (AdMob, DoubleClick, AdSense, AppLovin, ironSource, Unity Ads, Vungle, Chartboost, Facebook Ads), sponsored content and paywall trackers. Affiliate links and generic 'sponsored' mentions are warnings for a human to judge. In-app purchases are not a violation and are not flagged.
 
 Findings are printed with file, line and evidence. Exit code `1` when fail
-signals are found, `0` otherwise, `2` on a bad path, so it can run in CI or
-in a pull request check.
+signals are found, `0` otherwise, `2` on a bad path or an incomplete
+scan, so it can run in CI or in a pull request check.
 
 **The review stays manual.** This tool only helps people find faster whether
 the article is respected or not. The decision is always human.

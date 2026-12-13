@@ -50,13 +50,16 @@ Listing a new application is done with **one new `.md` file**, sent through a
 5. **Write your file** by copying this application template. Explain
    clearly, article by article, *why* your software complies. Be honest:
    if something is not finished yet, say so in the file.
-6. **Open a pull request** from your fork to this repository.
+6. **Open a pull request** from your fork to this repository. In the same
+   pull request, add your one-line entry to the official list in
+   `docs/Compliant.md`, linking to your new file.
 7. **Review.** We read your file, check the claims against your open source
    code, and ask questions in the pull request if something is unclear.
    The review is manual, by people. Artificial intelligence may be used to
    help find faster whether the articles are respected or not, but the
    decision is always human.
-8. **Listed.** When everything checks out, the repository maintainers merge
-   the pull request and add your application to the [official list](Compliant.md).
-   You may display the **People Open Standard Compliant** badge only after
-   the entry has been added to that list.
+8. **Listed.** When everything checks out, the pull request is merged,
+   including your entry in `docs/Compliant.md`, which the reviewers check
+   before merging. Only once that entry is merged into the official list
+   may you display the **People Open Standard Compliant** badge. No entry
+   in the list, no badge.

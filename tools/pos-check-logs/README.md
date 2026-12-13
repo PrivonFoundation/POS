@@ -6,8 +6,8 @@ A small checker for the [People Open Standard](../../README.md) —
 It scans a codebase for crash/error telemetry (Sentry, Crashlytics, Bugsnag, Rollbar, LogRocket, Datadog, New Relic), telemetry endpoints, usage stats, activity/audit logs and IP-address logging (WARN); keyloggers and session-recording SDKs (FullStory, Hotjar — FAIL).
 
 Findings are printed with file, line and evidence. Exit code `1` when fail
-signals are found, `0` otherwise, `2` on a bad path, so it can run in CI or
-in a pull request check.
+signals are found, `0` otherwise, `2` on a bad path or an incomplete
+scan, so it can run in CI or in a pull request check.
 
 **The review stays manual.** This tool only helps people find faster whether
 the article is respected or not. The decision is always human.

@@ -37,7 +37,11 @@ const LICENSE_NAMES: &[(&str, &[&str])] = &[
     ("ISC", &["isc license"]),
 ];
 
-const PROPRIETARY: &[&str] = &["proprietary and confidential", "do not distribute"];
+const PROPRIETARY: &[&str] = &[
+    "all rights reserved",
+    "proprietary and confidential",
+    "do not distribute",
+];
 
 const SKIP_DIRS: &[&str] = &[
     ".git", "node_modules", "target", "dist", "build", ".next", "vendor",
@@ -50,6 +54,43 @@ const TEXT_EXTS: &[&str] = &[
     "c", "h", "cpp", "cs", "rb", "php", "md", "txt", "lock", "plist",
     "properties", "cfg", "ini", "env",
 ];
+
+/// Identify the license by its earliest mention in the text. The
+/// title comes first in a real license file: a GPLv3 text mentions
+/// the Affero license only in section 13, long after its own title,
+/// so it must not detect as AGPL. Earliest position also makes
+/// "AGPL-3.0" and "LGPL-3.0" win over the "GPL" inside them.
+fn detect_license(text: &str) -> Option<&'static str> {
+    let mut best: Option<(usize, &'static str)> = None;
+    for (name, needles) in LICENSE_NAMES {
+        for needle in *needles {
+            if let Some(pos) = text.find(needle) {
+                if best.map_or(true, |(b, _)| pos < b) {
+                    best = Some((pos, name));
+                }
+            }
+        }
+    }
+    best.map(|(_, name)| name)
+}
+
+/// Evidence line for the report. Values from environment files are
+/// redacted: the key is shown, the value never is.
+fn evidence(file: &Path, line: &str) -> String {
+    let trimmed = line.trim();
+    let name = file
+        .file_name()
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    let is_env = name == ".env" || name.starts_with(".env.") || name.ends_with(".env");
+    if is_env {
+        return match trimmed.split_once('=') {
+            Some((key, _)) => format!("{}=***", key.trim_end()),
+            None => "***".to_string(),
+        };
+    }
+    trimmed.chars().take(120).collect()
+}
 
 fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<String>) {
     let entries = match fs::read_dir(dir) {
@@ -69,11 +110,21 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<String>) {
         };
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_lowercase();
-        if path.is_dir() {
+        let file_type = match entry.file_type() {
+            Ok(t) => t,
+            Err(e) => {
+                errors.push(format!("{}: {e}", path.display()));
+                continue;
+            }
+        };
+        // Only real directories and regular files. Never open FIFOs,
+        // sockets or devices (a FIFO would block the scan), and never
+        // follow symlinks (aliases duplicate findings, cycles loop).
+        if file_type.is_dir() {
             if !SKIP_DIRS.contains(&name.as_str()) {
                 collect_files(&path, out, errors);
             }
-        } else {
+        } else if file_type.is_file() {
             let ext = path
                 .extension()
                 .map(|e| e.to_string_lossy().to_lowercase())
@@ -135,9 +186,8 @@ fn main() -> ExitCode {
             };
             let name = entry.file_name().to_string_lossy().to_lowercase();
             let stem = name.split('.').next().unwrap_or("");
-            if entry.path().is_file()
-                && (stem == "license" || stem == "licence" || stem == "copying")
-            {
+            let regular = entry.file_type().map(|t| t.is_file()).unwrap_or(false);
+            if regular && (stem == "license" || stem == "licence" || stem == "copying") {
                 license_path = Some(entry.path());
                 break;
             }
@@ -160,12 +210,7 @@ fn main() -> ExitCode {
                 }
             };
             if let Some(text) = &text {
-                for (name, needles) in LICENSE_NAMES {
-                    if needles.iter().any(|n| text.contains(n)) {
-                        detected = Some(name);
-                        break;
-                    }
-                }
+                detected = detect_license(text);
             }
             if text.is_some() && detected.is_none() {
                 findings.push(Finding {
@@ -181,6 +226,15 @@ fn main() -> ExitCode {
     // 2. License field in package manifests
     for manifest in ["Cargo.toml", "package.json", "pyproject.toml"] {
         let path = root.join(manifest);
+        // Only ever open regular files: a FIFO or symlink named like a
+        // manifest must not block or redirect the scan.
+        match fs::symlink_metadata(&path) {
+            Ok(md) if !md.file_type().is_file() => {
+                errors.push(format!("{}: not a regular file, skipped", path.display()));
+                continue;
+            }
+            _ => {}
+        }
         let manifest_text = match fs::read_to_string(&path) {
             Ok(t) => Some(t),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
@@ -222,19 +276,23 @@ fn main() -> ExitCode {
         scanned += 1;
         for (i, line) in text.lines().enumerate() {
             let lower = line.to_lowercase();
-            let (severity, name) = if PROPRIETARY.iter().any(|n| lower.contains(n)) {
-                (Severity::Fail, "Proprietary marker")
-            } else if lower.contains("all rights reserved") {
-                (Severity::Warn, "Rights reserved notice")
-            } else {
-                continue;
-            };
-            findings.push(Finding {
-                severity,
-                name: name.into(),
-                location: format!("{}:{}", file.display(), i + 1),
-                evidence: line.trim().chars().take(120).collect(),
-            });
+            if let Some(marker) = PROPRIETARY.iter().find(|n| lower.contains(**n)) {
+                // An isolated "all rights reserved" copyright notice is
+                // common in real open-source licenses (e.g. BSD-3-Clause);
+                // with a recognized license present it is a warning for a
+                // human, not a failure. Explicit restrictions still fail.
+                let severity = if *marker == "all rights reserved" && detected.is_some() {
+                    Severity::Warn
+                } else {
+                    Severity::Fail
+                };
+                findings.push(Finding {
+                    severity,
+                    name: "Proprietary marker".into(),
+                    location: format!("{}:{}", file.display(), i + 1),
+                    evidence: evidence(file, line),
+                });
+            }
         }
     }
 
