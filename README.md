@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/pos-logo-final.svg" alt="People Open Standard"  />
+  <img src="assets/pos-logo-9.svg" alt="People Open Standard"  />
 </p>
 
 # People Open Standard.
@@ -118,6 +118,6 @@ There are no auditors to hire and no certificates to buy. Compliance is
 declared openly, reviewed manually, and verifiable by anyone through the
 open source code.
 
-**Why eight stars in the logo?**
-One star for each of the eight articles, united in a circle: many articles,
-one standard, for the people behind the screen.
+**Why nine stars in the logo?**
+One star for each article, Article 0 to Article 8, united in a circle:
+many articles, one standard, for the people behind the screen.
