@@ -2,8 +2,6 @@
   <img src="assets/pos-logo-final.svg" alt="People Open Standard"  />
 </p>
 
-# People Open Standard.
-
 **Version 1.0.0**
 
 ## Preamble
