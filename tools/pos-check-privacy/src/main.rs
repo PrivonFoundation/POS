@@ -58,17 +58,27 @@ struct Finding {
     evidence: String,
 }
 
-fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) {
+fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<String>) {
     let entries = match fs::read_dir(dir) {
         Ok(e) => e,
-        Err(_) => return,
+        Err(e) => {
+            errors.push(format!("{}: {e}", dir.display()));
+            return;
+        }
     };
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = match entry {
+            Ok(e) => e,
+            Err(e) => {
+                errors.push(format!("{}: {e}", dir.display()));
+                continue;
+            }
+        };
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_lowercase();
         if path.is_dir() {
             if !SKIP_DIRS.contains(&name.as_str()) {
-                collect_files(&path, out);
+                collect_files(&path, out, errors);
             }
         } else {
             let ext = path
@@ -78,6 +88,8 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) {
             if TEXT_EXTS.contains(&ext.as_str())
                 || name.starts_with("cargo")
                 || name.starts_with("package")
+                || name == ".env"
+                || name.starts_with(".env.")
             {
                 out.push(path);
             }
@@ -85,26 +97,51 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Insecure http:// URL, excluding local/dev/schema namespaces.
+/// Insecure http:// URL, excluding exact local hosts and namespace/example
+/// domains at proper domain boundaries only.
 fn insecure_http(lower: &str) -> bool {
+    const EXEMPT_DOMAINS: &[&str] = &[
+        "example.com", "example.org", "example.net", "w3.org", "schema.org",
+        "schemas.android.com", "schemas.microsoft.com",
+        "schemas.openxmlformats.org", "schemas.xmlsoap.org",
+    ];
     let mut rest = lower;
     while let Some(pos) = rest.find("http://") {
         let after = &rest[pos + 7..];
-        let host: String = after
+        let authority: String = after
             .chars()
-            .take_while(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | ':'))
+            .take_while(|c| {
+                c.is_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']' | '@' | '_')
+            })
             .collect();
-        let excluded = host.starts_with("localhost")
-            || host.starts_with("127.0.0.1")
-            || host.contains("example")
-            || host.ends_with("w3.org")
-            || host.contains("schema");
-        if !excluded && !host.is_empty() {
+        // Strip any userinfo.
+        let authority = authority.rsplit('@').next().unwrap_or("");
+        let host = if let Some(inner) = authority.strip_prefix('[') {
+            // Bracketed IPv6 literal, e.g. [::1] or [2001:db8::1]:8080
+            inner.split(']').next().unwrap_or("")
+        } else {
+            authority.split(':').next().unwrap_or("")
+        };
+        let host = host.trim_end_matches('.');
+        let exempt = matches!(host, "localhost" | "127.0.0.1" | "::1")
+            || EXEMPT_DOMAINS
+                .iter()
+                .any(|d| host == *d || host.ends_with(&format!(".{d}")));
+        if !exempt && !host.is_empty() {
             return true;
         }
         rest = after;
     }
     false
+}
+
+fn report_scan_errors(errors: &[String]) {
+    if !errors.is_empty() {
+        println!("Scan incomplete: {} path(s) could not be read:", errors.len());
+        for e in errors {
+            println!("  {e}");
+        }
+    }
 }
 
 fn main() -> ExitCode {
@@ -117,15 +154,21 @@ fn main() -> ExitCode {
     }
 
     let mut files = Vec::new();
-    collect_files(&root, &mut files);
+    let mut errors: Vec<String> = Vec::new();
+    collect_files(&root, &mut files, &mut errors);
     files.sort();
 
     let mut findings: Vec<Finding> = Vec::new();
+    let mut scanned = 0usize;
     for file in &files {
         let text = match fs::read_to_string(file) {
             Ok(t) => t,
-            Err(_) => continue,
+            Err(e) => {
+                errors.push(format!("{}: {e}", file.display()));
+                continue;
+            }
         };
+        scanned += 1;
         for (i, line) in text.lines().enumerate() {
             let lower = line.to_lowercase();
             for rule in RULES {
@@ -154,13 +197,20 @@ fn main() -> ExitCode {
     }
 
     println!("People Open Standard — pos-check-privacy");
-    println!("Scanned {} files in {}", files.len(), root.display());
+    println!("Scanned {} files in {}", scanned, root.display());
     println!();
 
     if findings.is_empty() {
-        println!("No plaintext-password, browser-storage or insecure-http signals found.");
+        if errors.is_empty() {
+            println!("No plaintext-password, browser-storage or insecure-http signals found.");
+        }
+        report_scan_errors(&errors);
         println!("Manual review still decides. This tool only helps people look faster.");
-        return ExitCode::SUCCESS;
+        return if errors.is_empty() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::from(2)
+        };
     }
 
     let mut current = "";
@@ -181,9 +231,12 @@ fn main() -> ExitCode {
     let warns = findings.len() - fails;
     println!();
     println!("{fails} fail signal(s), {warns} warning(s).");
+    report_scan_errors(&errors);
     println!("Manual review still decides. This tool only helps people look faster.");
 
-    if fails > 0 {
+    if !errors.is_empty() {
+        ExitCode::from(2)
+    } else if fails > 0 {
         ExitCode::from(1)
     } else {
         ExitCode::SUCCESS

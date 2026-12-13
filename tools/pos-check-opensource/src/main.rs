@@ -55,17 +55,27 @@ const TEXT_EXTS: &[&str] = &[
     "properties", "cfg", "ini", "env",
 ];
 
-fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) {
+fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<String>) {
     let entries = match fs::read_dir(dir) {
         Ok(e) => e,
-        Err(_) => return,
+        Err(e) => {
+            errors.push(format!("{}: {e}", dir.display()));
+            return;
+        }
     };
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = match entry {
+            Ok(e) => e,
+            Err(e) => {
+                errors.push(format!("{}: {e}", dir.display()));
+                continue;
+            }
+        };
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_lowercase();
         if path.is_dir() {
             if !SKIP_DIRS.contains(&name.as_str()) {
-                collect_files(&path, out);
+                collect_files(&path, out, errors);
             }
         } else {
             let ext = path
@@ -75,12 +85,23 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) {
             if TEXT_EXTS.contains(&ext.as_str())
                 || name.starts_with("cargo")
                 || name.starts_with("package")
+                || name == ".env"
+                || name.starts_with(".env.")
                 || name.starts_with("license")
                 || name.starts_with("licence")
                 || name.starts_with("copying")
             {
                 out.push(path);
             }
+        }
+    }
+}
+
+fn report_scan_errors(errors: &[String]) {
+    if !errors.is_empty() {
+        println!("Scan incomplete: {} path(s) could not be read:", errors.len());
+        for e in errors {
+            println!("  {e}");
         }
     }
 }
@@ -95,12 +116,27 @@ fn main() -> ExitCode {
     }
 
     let mut findings: Vec<Finding> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
     let mut detected: Option<&str> = None;
 
     // 1. LICENSE file at repo root
     let mut license_path: Option<PathBuf> = None;
-    if let Ok(entries) = fs::read_dir(&root) {
-        for entry in entries.flatten() {
+    let root_entries = match fs::read_dir(&root) {
+        Ok(e) => Some(e),
+        Err(e) => {
+            errors.push(format!("{}: {e}", root.display()));
+            None
+        }
+    };
+    if let Some(entries) = root_entries {
+        for entry in entries {
+            let entry = match entry {
+                Ok(e) => e,
+                Err(e) => {
+                    errors.push(format!("{}: {e}", root.display()));
+                    continue;
+                }
+            };
             let name = entry.file_name().to_string_lossy().to_lowercase();
             let stem = name.split('.').next().unwrap_or("");
             if entry.path().is_file()
@@ -120,14 +156,22 @@ fn main() -> ExitCode {
             evidence: "no LICENSE, LICENCE or COPYING file at the repository root".into(),
         }),
         Some(path) => {
-            let text = fs::read_to_string(path).unwrap_or_default().to_lowercase();
-            for (name, needles) in LICENSE_NAMES {
-                if needles.iter().any(|n| text.contains(n)) {
-                    detected = Some(name);
-                    break;
+            let text = match fs::read_to_string(path) {
+                Ok(t) => Some(t.to_lowercase()),
+                Err(e) => {
+                    errors.push(format!("{}: {e}", path.display()));
+                    None
+                }
+            };
+            if let Some(text) = &text {
+                for (name, needles) in LICENSE_NAMES {
+                    if needles.iter().any(|n| text.contains(n)) {
+                        detected = Some(name);
+                        break;
+                    }
                 }
             }
-            if detected.is_none() {
+            if text.is_some() && detected.is_none() {
                 findings.push(Finding {
                     severity: Severity::Warn,
                     name: "Unrecognized license".into(),
@@ -141,7 +185,15 @@ fn main() -> ExitCode {
     // 2. License field in package manifests
     for manifest in ["Cargo.toml", "package.json", "pyproject.toml"] {
         let path = root.join(manifest);
-        if let Ok(text) = fs::read_to_string(&path) {
+        let manifest_text = match fs::read_to_string(&path) {
+            Ok(t) => Some(t),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => {
+                errors.push(format!("{}: {e}", path.display()));
+                None
+            }
+        };
+        if let Some(text) = manifest_text {
             let lower = text.to_lowercase();
             let has_field = lower.contains("license =")
                 || lower.contains("license=")
@@ -161,12 +213,17 @@ fn main() -> ExitCode {
 
     // 3. Proprietary markers anywhere in text files
     let mut files = Vec::new();
-    collect_files(&root, &mut files);
+    collect_files(&root, &mut files, &mut errors);
+    let mut scanned = 0usize;
     for file in &files {
         let text = match fs::read_to_string(file) {
             Ok(t) => t,
-            Err(_) => continue,
+            Err(e) => {
+                errors.push(format!("{}: {e}", file.display()));
+                continue;
+            }
         };
+        scanned += 1;
         for (i, line) in text.lines().enumerate() {
             let lower = line.to_lowercase();
             if PROPRIETARY.iter().any(|n| lower.contains(n)) {
@@ -181,16 +238,23 @@ fn main() -> ExitCode {
     }
 
     println!("People Open Standard — pos-check-opensource");
-    println!("Scanned {} files in {}", files.len(), root.display());
+    println!("Scanned {} files in {}", scanned, root.display());
     if let Some(name) = detected {
         println!("Detected license: {name}");
     }
     println!();
 
     if findings.is_empty() {
-        println!("Open source license present and recognized. No proprietary markers found.");
+        if errors.is_empty() {
+            println!("Open source license present and recognized. No proprietary markers found.");
+        }
+        report_scan_errors(&errors);
         println!("Manual review still decides. This tool only helps people look faster.");
-        return ExitCode::SUCCESS;
+        return if errors.is_empty() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::from(2)
+        };
     }
 
     println!("{ARTICLE}");
@@ -207,9 +271,12 @@ fn main() -> ExitCode {
     let warns = findings.len() - fails;
     println!();
     println!("{fails} fail signal(s), {warns} warning(s).");
+    report_scan_errors(&errors);
     println!("Manual review still decides. This tool only helps people look faster.");
 
-    if fails > 0 {
+    if !errors.is_empty() {
+        ExitCode::from(2)
+    } else if fails > 0 {
         ExitCode::from(1)
     } else {
         ExitCode::SUCCESS

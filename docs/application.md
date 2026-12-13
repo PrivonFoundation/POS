@@ -20,8 +20,10 @@ It complies with the People Open Standard because:
   read the data.
 - **Article 5 — Zero Personal Data Collection:** what personal data you
   collect. The correct answer is: none.
-- **Article 6 — Zero Activity Logs:** what logs exist. The correct
-  answer is: none leave the device.
+- **Article 6 — Zero Activity Logs:** confirm that no activity logs,
+  IP address logs or session-time logs are retained, on the device or
+  anywhere else. Keeping them locally is not acceptable: the correct
+  answer is that such logs do not exist.
 - **Article 7 — Open Source:** where the full source code lives and
   under which license.
 - **Article 8 — Least Privilege:** which permissions the application

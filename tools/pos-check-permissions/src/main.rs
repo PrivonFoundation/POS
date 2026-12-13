@@ -17,11 +17,11 @@ struct Permission {
 }
 
 const PERMISSIONS: &[Permission] = &[
-    Permission { name: "Microphone", needles: &["record_audio", "nsmicrophoneusagedescription", "microphone"] },
-    Permission { name: "Fine location", needles: &["access_fine_location", "nslocationwheninuseusagedescription", "nslocationalways"] },
+    Permission { name: "Microphone", needles: &["record_audio", "nsmicrophoneusagedescription", "com.apple.security.device.microphone", "com.apple.security.device.audio-input", "microphone"] },
+    Permission { name: "Fine location", needles: &["access_fine_location", "nslocationwheninuseusagedescription", "nslocationalways", "com.apple.security.personal-information.location"] },
     Permission { name: "Location", needles: &["access_coarse_location", "geolocation"] },
-    Permission { name: "Contacts", needles: &["read_contacts", "write_contacts", "nscontactsusagedescription", "contacts"] },
-    Permission { name: "Camera", needles: &["android.permission.camera", "nscamerausagedescription", "\"camera\""] },
+    Permission { name: "Contacts", needles: &["read_contacts", "write_contacts", "nscontactsusagedescription", "com.apple.security.personal-information.addressbook", "contacts"] },
+    Permission { name: "Camera", needles: &["android.permission.camera", "nscamerausagedescription", "com.apple.security.device.camera", "\"camera\""] },
     Permission { name: "SMS", needles: &["read_sms", "send_sms", "receive_sms"] },
     Permission { name: "Phone calls", needles: &["call_phone", "process_outgoing_calls"] },
     Permission { name: "Call log", needles: &["read_call_log", "write_call_log"] },
@@ -32,8 +32,8 @@ const PERMISSIONS: &[Permission] = &[
     Permission { name: "Draw over other apps", needles: &["system_alert_window"] },
     Permission { name: "See all installed apps", needles: &["query_all_packages"] },
     Permission { name: "Accessibility service", needles: &["accessibilityservice", "bind_accessibility_service"] },
-    Permission { name: "Photo library", needles: &["nsphotolibraryusagedescription", "read_media_images", "read_media_video"] },
-    Permission { name: "Bluetooth scan/connect", needles: &["bluetooth_scan", "bluetooth_connect", "nsbluetoothalwaysusagedescription"] },
+    Permission { name: "Photo library", needles: &["nsphotolibraryusagedescription", "com.apple.security.personal-information.photos-library", "read_media_images", "read_media_video"] },
+    Permission { name: "Bluetooth scan/connect", needles: &["bluetooth_scan", "bluetooth_connect", "nsbluetoothalwaysusagedescription", "com.apple.security.device.bluetooth"] },
     Permission { name: "Notifications", needles: &["post_notifications"] },
 ];
 
@@ -53,17 +53,27 @@ fn is_manifest(name: &str) -> bool {
         || name.ends_with(".json")
 }
 
-fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) {
+fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<String>) {
     let entries = match fs::read_dir(dir) {
         Ok(e) => e,
-        Err(_) => return,
+        Err(e) => {
+            errors.push(format!("{}: {e}", dir.display()));
+            return;
+        }
     };
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = match entry {
+            Ok(e) => e,
+            Err(e) => {
+                errors.push(format!("{}: {e}", dir.display()));
+                continue;
+            }
+        };
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_lowercase();
         if path.is_dir() {
             if !SKIP_DIRS.contains(&name.as_str()) {
-                collect_files(&path, out);
+                collect_files(&path, out, errors);
             }
         } else if is_manifest(&name) {
             out.push(path);
@@ -78,6 +88,15 @@ struct Finding {
     evidence: String,
 }
 
+fn report_scan_errors(errors: &[String]) {
+    if !errors.is_empty() {
+        println!("Scan incomplete: {} path(s) could not be read:", errors.len());
+        for e in errors {
+            println!("  {e}");
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     let root = args.get(1).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
@@ -88,14 +107,20 @@ fn main() -> ExitCode {
     }
 
     let mut files = Vec::new();
-    collect_files(&root, &mut files);
+    let mut errors: Vec<String> = Vec::new();
+    collect_files(&root, &mut files, &mut errors);
 
     let mut findings: Vec<Finding> = Vec::new();
+    let mut scanned = 0usize;
     for file in &files {
         let text = match fs::read_to_string(file) {
             Ok(t) => t,
-            Err(_) => continue,
+            Err(e) => {
+                errors.push(format!("{}: {e}", file.display()));
+                continue;
+            }
         };
+        scanned += 1;
         for (i, line) in text.lines().enumerate() {
             let lower = line.to_lowercase();
             for perm in PERMISSIONS {
@@ -112,13 +137,20 @@ fn main() -> ExitCode {
     }
 
     println!("People Open Standard — pos-check-permissions");
-    println!("Scanned {} manifest/config files in {}", files.len(), root.display());
+    println!("Scanned {} manifest/config files in {}", scanned, root.display());
     println!();
 
     if findings.is_empty() {
-        println!("No sensitive permissions found.");
+        if errors.is_empty() {
+            println!("No sensitive permissions found.");
+        }
+        report_scan_errors(&errors);
         println!("Manual review still decides. This tool only helps people look faster.");
-        return ExitCode::SUCCESS;
+        return if errors.is_empty() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::from(2)
+        };
     }
 
     println!("{ARTICLE}");
@@ -130,7 +162,12 @@ fn main() -> ExitCode {
     println!();
     println!("{} sensitive permission(s) need human justification.", findings.len());
     println!("0 fail signal(s), {} warning(s).", findings.len());
+    report_scan_errors(&errors);
     println!("Manual review still decides. This tool only helps people look faster.");
 
-    ExitCode::SUCCESS
+    if errors.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(2)
+    }
 }

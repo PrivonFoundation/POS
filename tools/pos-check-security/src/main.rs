@@ -58,17 +58,27 @@ struct Finding {
     evidence: String,
 }
 
-fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) {
+fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<String>) {
     let entries = match fs::read_dir(dir) {
         Ok(e) => e,
-        Err(_) => return,
+        Err(e) => {
+            errors.push(format!("{}: {e}", dir.display()));
+            return;
+        }
     };
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = match entry {
+            Ok(e) => e,
+            Err(e) => {
+                errors.push(format!("{}: {e}", dir.display()));
+                continue;
+            }
+        };
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_lowercase();
         if path.is_dir() {
             if !SKIP_DIRS.contains(&name.as_str()) {
-                collect_files(&path, out);
+                collect_files(&path, out, errors);
             }
         } else {
             let ext = path
@@ -78,9 +88,20 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) {
             if TEXT_EXTS.contains(&ext.as_str())
                 || name.starts_with("cargo")
                 || name.starts_with("package")
+                || name == ".env"
+                || name.starts_with(".env.")
             {
                 out.push(path);
             }
+        }
+    }
+}
+
+fn report_scan_errors(errors: &[String]) {
+    if !errors.is_empty() {
+        println!("Scan incomplete: {} path(s) could not be read:", errors.len());
+        for e in errors {
+            println!("  {e}");
         }
     }
 }
@@ -95,15 +116,21 @@ fn main() -> ExitCode {
     }
 
     let mut files = Vec::new();
-    collect_files(&root, &mut files);
+    let mut errors: Vec<String> = Vec::new();
+    collect_files(&root, &mut files, &mut errors);
     files.sort();
 
     let mut findings: Vec<Finding> = Vec::new();
+    let mut scanned = 0usize;
     for file in &files {
         let text = match fs::read_to_string(file) {
             Ok(t) => t,
-            Err(_) => continue,
+            Err(e) => {
+                errors.push(format!("{}: {e}", file.display()));
+                continue;
+            }
         };
+        scanned += 1;
         for (i, line) in text.lines().enumerate() {
             let lower = line.to_lowercase();
             for rule in RULES {
@@ -122,13 +149,20 @@ fn main() -> ExitCode {
     }
 
     println!("People Open Standard — pos-check-security");
-    println!("Scanned {} files in {}", files.len(), root.display());
+    println!("Scanned {} files in {}", scanned, root.display());
     println!();
 
     if findings.is_empty() {
-        println!("No hardcoded-secret, weak-crypto or disabled-verification signals found.");
+        if errors.is_empty() {
+            println!("No hardcoded-secret, weak-crypto or disabled-verification signals found.");
+        }
+        report_scan_errors(&errors);
         println!("Manual review still decides. This tool only helps people look faster.");
-        return ExitCode::SUCCESS;
+        return if errors.is_empty() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::from(2)
+        };
     }
 
     let mut current = "";
@@ -149,9 +183,12 @@ fn main() -> ExitCode {
     let warns = findings.len() - fails;
     println!();
     println!("{fails} fail signal(s), {warns} warning(s).");
+    report_scan_errors(&errors);
     println!("Manual review still decides. This tool only helps people look faster.");
 
-    if fails > 0 {
+    if !errors.is_empty() {
+        ExitCode::from(2)
+    } else if fails > 0 {
         ExitCode::from(1)
     } else {
         ExitCode::SUCCESS
