@@ -2,6 +2,8 @@
   <img src="assets/pos-logo-final.svg" alt="People Open Standard"  />
 </p>
 
+# People Open Standard.
+
 **Version 1.0.0**
 
 ## Preamble
@@ -72,3 +74,48 @@ Applications must only request permissions that are absolutely essential for the
 ## Adopting the Protocol
 
 soon we will implement a validation system for organizations that are in confirmation with the POS
+
+---
+
+## Frequently Asked Questions
+
+**What is the People Open Standard?**
+An open, non-negotiable standard for software that respects human dignity:
+no ads, no tracking, no data collection, privacy by design, security by
+default, zero trust, zero knowledge, open source, least privilege.
+
+**Who can use it?**
+Any organization, developer or collective that builds software. It is free,
+forever. There is no fee, no membership, no permission to ask.
+
+**How does my software become People Open Standard Compliant?**
+You apply with one new `.md` file, sent through a pull request. The whole
+process is explained in [docs/application.md](docs/application.md), and the
+official list of compliant software lives in
+[docs/Compliant.md](docs/Compliant.md).
+
+**Is the review automatic?**
+No. Every application is reviewed manually, by people, against the open
+source code. A robot can tick boxes; a person reads the code.
+
+**Does my software have to be open source?**
+Yes. Compliance must be auditable by anyone. Closed-source software cannot
+be listed, because nobody can verify it.
+
+**Can I display the badge before being listed?**
+No. Only software on the official list may present itself as
+People Open Standard Compliant. If it is not on the list, it has not been
+verified, no matter what badge it displays.
+
+**What happens if listed software stops respecting the standard?**
+It is removed from the official list, and it must stop displaying the badge.
+
+**Is this a certification body?**
+No. The People Open Standard is a standard, not a certification company.
+There are no auditors to hire and no certificates to buy. Compliance is
+declared openly, reviewed manually, and verifiable by anyone through the
+open source code.
+
+**Why eight stars in the logo?**
+One star for each of the eight articles, united in a circle: many articles,
+one standard, for the people behind the screen.
