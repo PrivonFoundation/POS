@@ -70,4 +70,4 @@ Applications must only request permissions that are absolutely essential for the
 
 ## Adopting the Protocol
 
-soon we will implement a validation system for organizations that are in confirmation with the protocol 3305
+soon we will implement a validation system for organizations that are in confirmation with the POS
