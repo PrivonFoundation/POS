@@ -1,5 +1,5 @@
 
-# Protocol 3305: A Standard for People-First Software
+# People Open Standard.
 
 **Version 1.0.0**
 
