@@ -1,0 +1,6 @@
+[package]
+name = "pos-check-permissions"
+version = "0.1.0"
+edition = "2021"
+description = "People Open Standard Article 8 checker: scans manifests for sensitive permissions"
+license = "AGPL-3.0-only"

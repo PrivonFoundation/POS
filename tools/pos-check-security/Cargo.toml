@@ -1,0 +1,6 @@
+[package]
+name = "pos-check-security"
+version = "0.1.0"
+edition = "2021"
+description = "People Open Standard Article 2 checker: scans for hardcoded secrets, weak crypto and disabled TLS verification"
+license = "AGPL-3.0-only"
