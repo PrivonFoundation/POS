@@ -51,6 +51,9 @@ Listing a new application is done with **one new `.md` file**, sent through a
 6. **Open a pull request** from your fork to this repository.
 7. **Review.** We read your file, check the claims against your open source
    code, and ask questions in the pull request if something is unclear.
+   The review is manual, by people. Artificial intelligence may be used to
+   help find faster whether the articles are respected or not, but the
+   decision is always human.
 8. **Listed.** When everything checks out, the pull request is merged and
    your application appears in the official list. From that moment, you may
    display the **People Open Standard Compliant** badge.
