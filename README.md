@@ -1,6 +1,8 @@
 <p align="center">
-  <img src="assets/pos-logo-long.svg" alt="People Open Standard" width="340" />
+  <img src="assets/pos-logo-long.svg" alt="People Open Standard" width="300" />
 </p>
+
+# People Open Standard.
 
 **Version 1.0.0**
 
