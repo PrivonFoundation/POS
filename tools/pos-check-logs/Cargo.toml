@@ -1,0 +1,6 @@
+[package]
+name = "pos-check-logs"
+version = "0.1.0"
+edition = "2021"
+description = "People Open Standard Article 6 checker: scans for telemetry, session recording, activity/audit logs and IP logging"
+license = "AGPL-3.0-only"

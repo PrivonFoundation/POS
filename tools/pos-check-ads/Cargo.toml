@@ -1,0 +1,6 @@
+[package]
+name = "pos-check-ads"
+version = "0.1.0"
+edition = "2021"
+description = "People Open Standard Article 0 checker: scans for advertising SDKs and sponsored-content signals"
+license = "AGPL-3.0-only"

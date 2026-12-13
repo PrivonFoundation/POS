@@ -1,0 +1,6 @@
+[package]
+name = "pos-check-knowledge"
+version = "0.1.0"
+edition = "2021"
+description = "People Open Standard Article 4 checker: scans for server-held keys and server-side password recovery signals"
+license = "AGPL-3.0-only"
