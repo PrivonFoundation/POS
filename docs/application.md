@@ -29,3 +29,28 @@ It complies with the People Open Standard because:
 
 > Honest notes: anything not finished yet, known limits, audits done
 > or not done. Honesty is part of compliance.
+
+---
+
+## How to apply
+
+Listing a new application is done with **one new `.md` file**, sent through a
+**pull request**. Here is the whole process, step by step:
+
+1. **Build your software** so it respects every article of the
+   [People Open Standard](../README.md), from Article 0 to Article 8.
+2. **Keep the source code open.** Compliance must be auditable by anyone.
+   Closed-source software cannot be listed, because nobody can verify it.
+3. **Fork this repository** on GitHub (the *Fork* button, top right).
+4. **Create a new file** in the `docs/compliant/` folder, named after your
+   application, with the `.md` extension. Example:
+   `docs/compliant/my-application.md`
+5. **Write your file** by copying this application template. Explain
+   clearly, article by article, *why* your software complies. Be honest:
+   if something is not finished yet, say so in the file.
+6. **Open a pull request** from your fork to this repository.
+7. **Review.** We read your file, check the claims against your open source
+   code, and ask questions in the pull request if something is unclear.
+8. **Listed.** When everything checks out, the pull request is merged and
+   your application appears in the official list. From that moment, you may
+   display the **People Open Standard Compliant** badge.
