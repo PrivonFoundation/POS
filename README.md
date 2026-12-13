@@ -96,7 +96,9 @@ official list of compliant software lives in
 
 **Is the review automatic?**
 No. Every application is reviewed manually, by people, against the open
-source code. A robot can tick boxes; a person reads the code.
+source code. Artificial intelligence may be used to help find faster
+whether the articles are respected or not, but the decision is always
+human. A robot can tick boxes; a person reads the code.
 
 **Does my software have to be open source?**
 Yes. Compliance must be auditable by anyone. Closed-source software cannot
