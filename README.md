@@ -18,7 +18,7 @@ Adherence to this protocol signifies that a service is structurally incapable of
 
 ## Article 0: Ethical Monetization - A Pact Against Exploitation
 
-The monetization of personal data is strictly forbidden under this protocol. Software compliant with Protocol 3305 must never treat the person or their data as a product. The business model must be decoupled from surveillance.
+The monetization of personal data is strictly forbidden under this protocol. Software compliant with POS must never treat the person or their data as a product. The business model must be decoupled from surveillance.
 
 Recommended funding models that respect these principles include, but are not limited to:
 
