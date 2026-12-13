@@ -130,8 +130,18 @@ fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, errors: &mut Vec<String>) {
             }
         };
         let path = entry.path();
+        let file_type = match entry.file_type() {
+            Ok(file_type) => file_type,
+            Err(e) => {
+                errors.push(format!("{}: {e}", path.display()));
+                continue;
+            }
+        };
+        if file_type.is_symlink() {
+            continue;
+        }
         let name = entry.file_name().to_string_lossy().to_lowercase();
-        if path.is_dir() {
+        if file_type.is_dir() {
             if !SKIP_DIRS.contains(&name.as_str()) {
                 collect_files(&path, out, errors);
             }

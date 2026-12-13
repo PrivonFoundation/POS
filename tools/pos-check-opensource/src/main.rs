@@ -37,11 +37,7 @@ const LICENSE_NAMES: &[(&str, &[&str])] = &[
     ("ISC", &["isc license"]),
 ];
 
-const PROPRIETARY: &[&str] = &[
-    "all rights reserved",
-    "proprietary and confidential",
-    "do not distribute",
-];
+const PROPRIETARY: &[&str] = &["proprietary and confidential", "do not distribute"];
 
 const SKIP_DIRS: &[&str] = &[
     ".git", "node_modules", "target", "dist", "build", ".next", "vendor",
@@ -226,14 +222,19 @@ fn main() -> ExitCode {
         scanned += 1;
         for (i, line) in text.lines().enumerate() {
             let lower = line.to_lowercase();
-            if PROPRIETARY.iter().any(|n| lower.contains(n)) {
-                findings.push(Finding {
-                    severity: Severity::Fail,
-                    name: "Proprietary marker".into(),
-                    location: format!("{}:{}", file.display(), i + 1),
-                    evidence: line.trim().chars().take(120).collect(),
-                });
-            }
+            let (severity, name) = if PROPRIETARY.iter().any(|n| lower.contains(n)) {
+                (Severity::Fail, "Proprietary marker")
+            } else if lower.contains("all rights reserved") {
+                (Severity::Warn, "Rights reserved notice")
+            } else {
+                continue;
+            };
+            findings.push(Finding {
+                severity,
+                name: name.into(),
+                location: format!("{}:{}", file.display(), i + 1),
+                evidence: line.trim().chars().take(120).collect(),
+            });
         }
     }
 

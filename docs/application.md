@@ -56,6 +56,7 @@ Listing a new application is done with **one new `.md` file**, sent through a
    The review is manual, by people. Artificial intelligence may be used to
    help find faster whether the articles are respected or not, but the
    decision is always human.
-8. **Listed.** When everything checks out, the pull request is merged and
-   your application appears in the official list. From that moment, you may
-   display the **People Open Standard Compliant** badge.
+8. **Listed.** When everything checks out, the repository maintainers merge
+   the pull request and add your application to the [official list](Compliant.md).
+   You may display the **People Open Standard Compliant** badge only after
+   the entry has been added to that list.
