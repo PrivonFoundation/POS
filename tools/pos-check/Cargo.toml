@@ -1,0 +1,6 @@
+[package]
+name = "pos-check"
+version = "0.1.0"
+edition = "2021"
+description = "People Open Standard checker: scans a codebase for tracking SDKs, telemetry and privacy violations"
+license = "AGPL-3.0-only"

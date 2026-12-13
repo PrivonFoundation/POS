@@ -1,0 +1,6 @@
+[package]
+name = "pos-check-trust"
+version = "0.1.0"
+edition = "2021"
+description = "People Open Standard Article 3 checker: scans for third-party identity SDKs and trust-all / skip-verify patterns"
+license = "AGPL-3.0-only"
