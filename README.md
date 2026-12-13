@@ -7,7 +7,7 @@
 
 In an era where personal data has become the most valuable commodity, a dangerous paradigm has emerged: surveillance capitalism. Mainstream software, often offered for "free," is architected to monitor, analyze, and monetize the very people it claims to serve. This paradigm erodes digital dignity, compromises personal security, and creates an unacceptable power imbalance between corporations and individuals.
 
-**Protocol 3305** is an open, non-negotiable standard designed to dismantle this paradigm.
+**POS** is an open, non-negotiable standard designed to dismantle this paradigm.
 
 It provides a set of auditable, technically verifiable principles for any organization, developer, or collective that is committed to building software that respects and protects the person behind the screen. This is not a list of suggestions; it is a declaration of architectural and ethical commitments.
 
