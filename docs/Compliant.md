@@ -35,7 +35,7 @@ Listing a new application is done with **one new `.md` file**, sent through a
    application, with the `.md` extension. Example:
    `docs/compliant/my-application.md`
 5. **Write your file** by copying the application template file
-   [`docs/compliant/APPLICATION.md`](compliant/APPLICATION.md). Explain clearly, article by
+   [`application.md`](../application.md). Explain clearly, article by
    article, *why* your software complies. Be honest: if something is not
    finished yet, say so in the file.
 6. **Open a pull request** from your fork to this repository.
@@ -47,4 +47,4 @@ Listing a new application is done with **one new `.md` file**, sent through a
 
 Software that stops respecting the standard is removed from this list.
 
-Use the ready-made application template: [docs/compliant/APPLICATION.md](compliant/APPLICATION.md) — copy it, rename it after your application, fill in every section.
+Use the ready-made application template: [application.md](../application.md) — copy it, rename it after your application, fill in every section.
